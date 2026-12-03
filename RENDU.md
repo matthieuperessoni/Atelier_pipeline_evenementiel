@@ -26,23 +26,34 @@
 
 > …
 
-## 2. Rôle Worker — @…
+## 2. Rôle Worker — @Thomas-Ncle
 
 **Q1.** Que se passe-t-il si le worker plante **entre** `receive_message` et `delete_message` ? Le fichier est-il perdu ? Peut-il être traité deux fois ?
 
-> …
+> Le fichier reste dans S3 : recevoir un message ne le supprime pas, et SQS rend le message visible
+> à nouveau après la fin du `VisibilityTimeout`. Il ne sera donc pas perdu, mais pourra être livré
+> une seconde fois (livraison « at least once »). Le traitement doit être idempotent.
 
 **Q2.** Quelle différence faites-vous entre une erreur « définitive » (→ `FAILED`) et une erreur « passagère » (→ retry puis DLQ) ? Donnez un exemple de chaque.
 
-> …
+> Une erreur définitive concerne un contenu ou une ressource qui ne pourra pas être traité avec
+> succès : le worker écrit `FAILED`, supprime le message. Exemple : fichier absent dans S3.
+> Une erreur passagère peut disparaître : le worker remet immédiatement la visibilité à `0`,
+> compte un échec et laisse SQS le redélivrer jusqu'à la redrive vers la DLQ (`ReceiveCount=3`).
+> Exemple : JSON invalide ou indisponibilité temporaire de DynamoDB/S3.
 
 **Q3.** Pourquoi un long polling (`WaitTimeSeconds=10`) plutôt qu'une boucle `receive_message` + `sleep(1)` ?
 
-> …
+> Le long polling fait attendre SQS jusqu'à 10 secondes pour qu'un message arrive, au lieu
+> d'interroger vide la file une fois par seconde. Il réduit les appels vides, la latence inutile
+> et la charge réseau/AWS ; `receive_message` reste bloquant au maximum 10 secondes.
 
 **Q4.** Avec 2 replicas du worker en Swarm, comment SQS évite-t-il qu'un même message soit traité par les deux en même temps ? Montrez-le avec une requête PromQL.
 
-> …
+> Lorsqu'un replica reçoit un message, SQS le masque aux autres consommateurs pendant le
+> `VisibilityTimeout`. Un autre replica ne peut donc pas le recevoir tant qu'il n'est pas rendu
+> visible ou supprimé. PromQL peut montrer les deux replicas actifs puis leur débit agrégé :
+> `count(up{job="worker"} == 1)` et `sum by (instance) (rate(jobs_processed_total[1m]))`.
 
 ## 3. Rôle Plateforme — @Xupaki
 

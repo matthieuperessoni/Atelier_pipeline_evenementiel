@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 
 import boto3
 from botocore.config import Config
+from botocore.exceptions import ClientError
 from prometheus_client import Counter, Histogram, start_http_server
 
 BUCKET_NAME = os.environ.get("BUCKET_NAME", "uploads")
@@ -24,8 +25,9 @@ SECRETS_DIR = os.environ.get("SECRETS_DIR", "/run/secrets")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s worker %(levelname)s %(message)s")
 log = logging.getLogger("worker")
 
-# TODO(worker): déclarer les métriques du contrat : Counters `jobs_processed_total`
-#   et `jobs_failed_total`, Histogram `job_processing_seconds`.
+JOBS_PROCESSED = Counter("jobs_processed_total", "Nombre de jobs traités avec succès")
+JOBS_FAILED = Counter("jobs_failed_total", "Nombre de jobs en échec")
+PROCESSING_SECONDS = Histogram("job_processing_seconds", "Durée de traitement des jobs")
 
 
 class PermanentError(Exception):
@@ -66,31 +68,89 @@ def aws(service, kind="client"):
 
 def compute_stats(data):
     """Calcule les statistiques du contrat pour le contenu `data` (bytes)."""
-    # TODO(worker): renvoyer {"lines", "words", "bytes", "sha256"} :
-    #   lines = nombre de lignes (str.splitlines), words = nombre de mots (str.split),
-    #   bytes = taille en octets, sha256 = empreinte hexadécimale (hashlib).
-    #   Décoder en UTF-8 avec errors="replace" pour ne jamais planter sur un binaire.
-    return {}
+    text = data.decode("utf-8", errors="replace")
+    return {
+        "lines": len(text.splitlines()),
+        "words": len(text.split()),
+        "bytes": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+    }
 
 
 def process(body, s3, table):
     """Traite un message SQS. Lève PermanentError si le job ne pourra jamais réussir."""
-    # TODO(worker): décoder le JSON du message (contrat), lire l'objet S3 (bucket, key),
-    #   calculer compute_stats et écrire l'item complet status=DONE (+ filename, processed_at).
-    #   Fichier absent (NoSuchKey) => lever PermanentError. JSON invalide => laisser l'exception
-    #   remonter : le message sera retenté puis partira en DLQ (maxReceiveCount=3).
-    raise NotImplementedError("TODO(worker): process()")
+    payload = json.loads(body)
+    bucket, key = payload["bucket"], payload["key"]
+    try:
+        data = s3.get_object(Bucket=bucket, Key=key)["Body"].read()
+    except ClientError as exc:
+        code = exc.response.get("Error", {}).get("Code")
+        if code in {"NoSuchKey", "404", "NotFound"}:
+            raise PermanentError(f"Objet S3 introuvable : {bucket}/{key}") from exc
+        raise
+
+    item = {
+        "job_id": payload["job_id"],
+        "status": "DONE",
+        "filename": os.path.basename(key),
+        "processed_at": datetime.now(UTC).isoformat(),
+        **compute_stats(data),
+    }
+    if "submitted_at" in payload:
+        item["submitted_at"] = payload["submitted_at"]
+    table.put_item(Item=item)
 
 
 def handle(message, sqs, queue_url, s3, table):
     """Traite un message et décide de son sort : supprimé, FAILED, ou retenté (→ DLQ)."""
     receipt = message["ReceiptHandle"]
-    # TODO(worker): appeler process() en mesurant sa durée (PROCESSING_SECONDS) puis :
-    #   - succès          => delete_message + JOBS_PROCESSED ;
-    #   - PermanentError  => item status=FAILED avec "error", delete_message, JOBS_FAILED ;
-    #   - autre exception => change_message_visibility(VisibilityTimeout=0) pour un retry
-    #                        immédiat (la redrive policy l'enverra en DLQ), JOBS_FAILED.
-    #   Le worker ne doit JAMAIS planter à cause d'un message.
+    started_at = time.monotonic()
+
+    try:
+        process(message["Body"], s3, table)
+    except PermanentError as exc:
+        try:
+            payload = json.loads(message["Body"])
+            item = {
+                "job_id": payload["job_id"],
+                "status": "FAILED",
+                "filename": os.path.basename(payload["key"]),
+                "error": str(exc),
+            }
+            if "submitted_at" in payload:
+                item["submitted_at"] = payload["submitted_at"]
+            table.put_item(Item=item)
+            sqs.delete_message(QueueUrl=queue_url, ReceiptHandle=receipt)
+        except Exception:
+            log.exception("échec de l'enregistrement du job définitif en erreur")
+            _retry_message(sqs, queue_url, receipt)
+        JOBS_FAILED.inc()
+    except Exception:
+        log.exception("échec temporaire du traitement du message")
+        _retry_message(sqs, queue_url, receipt)
+        JOBS_FAILED.inc()
+    else:
+        try:
+            sqs.delete_message(QueueUrl=queue_url, ReceiptHandle=receipt)
+        except Exception:
+            log.exception("échec de la suppression du message traité")
+            _retry_message(sqs, queue_url, receipt)
+            JOBS_FAILED.inc()
+        else:
+            JOBS_PROCESSED.inc()
+    finally:
+        PROCESSING_SECONDS.observe(time.monotonic() - started_at)
+
+
+def _retry_message(sqs, queue_url, receipt):
+    try:
+        sqs.change_message_visibility(
+            QueueUrl=queue_url,
+            ReceiptHandle=receipt,
+            VisibilityTimeout=0,
+        )
+    except Exception:
+        log.exception("impossible de rendre le message immédiatement visible")
 
 
 def get_queue_url(sqs):
@@ -113,9 +173,18 @@ def main():
     queue_url = get_queue_url(sqs)
     log.info("en écoute sur %s, métriques sur :%d", queue_url, METRICS_PORT)
     while running:
-        # TODO(worker): long polling SQS (receive_message, WaitTimeSeconds=10,
-        #   MaxNumberOfMessages=5) puis handle() pour chaque message reçu.
-        time.sleep(1)
+        try:
+            response = sqs.receive_message(
+                QueueUrl=queue_url,
+                WaitTimeSeconds=10,
+                MaxNumberOfMessages=5,
+            )
+        except Exception:
+            log.exception("échec de la réception des messages SQS")
+            time.sleep(2)
+            continue
+        for message in response.get("Messages", []):
+            handle(message, sqs, queue_url, s3, table)
     log.info("arrêt propre")
 
 
