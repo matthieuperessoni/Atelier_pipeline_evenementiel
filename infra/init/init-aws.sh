@@ -19,15 +19,38 @@ for _ in $(seq 1 30); do
   sleep 2
 done
 
-# TODO(infra): créer le bucket S3 s'il n'existe pas (head-bucket || create-bucket).
+# 1) Bucket S3 : on le crée seulement s'il n'existe pas encore
+if aws s3api head-bucket --bucket "$BUCKET_NAME" >/dev/null 2>&1; then
+  echo "==> Bucket ${BUCKET_NAME} : déjà présent"
+else
+  aws s3api create-bucket --bucket "$BUCKET_NAME" >/dev/null
+  echo "==> Bucket ${BUCKET_NAME} : créé"
+fi
 
-# TODO(infra): créer la DLQ, récupérer son ARN, puis créer la queue principale et lui
-#   appliquer une RedrivePolicy {deadLetterTargetArn, maxReceiveCount: 3}.
-#   create-queue n'est idempotent qu'avec des attributs identiques : appliquez les
-#   attributs avec set-queue-attributes.
-#   Doc : https://docs.aws.amazon.com/cli/latest/reference/sqs/set-queue-attributes.html
+# 2) Files SQS : d'abord la DLQ (file des messages en échec), puis la file principale.
+#    create-queue sans attribut renvoie simplement l'URL si la file existe déjà.
+DLQ_URL=$(aws sqs create-queue --queue-name "$DLQ_NAME" --query QueueUrl --output text)
+DLQ_ARN=$(aws sqs get-queue-attributes --queue-url "$DLQ_URL" \
+  --attribute-names QueueArn --query Attributes.QueueArn --output text)
+QUEUE_URL=$(aws sqs create-queue --queue-name "$QUEUE_NAME" --query QueueUrl --output text)
 
-# TODO(infra): créer la table DynamoDB (clé de partition job_id de type S,
-#   PAY_PER_REQUEST) si describe-table échoue, puis attendre qu'elle soit active.
+# Après 3 réceptions sans suppression, SQS déplace le message dans la DLQ.
+# La RedrivePolicy est une chaîne JSON placée dans un JSON : on échappe ses guillemets.
+POLICY="{\"deadLetterTargetArn\":\"${DLQ_ARN}\",\"maxReceiveCount\":\"3\"}"
+aws sqs set-queue-attributes --queue-url "$QUEUE_URL" \
+  --attributes "{\"RedrivePolicy\":\"${POLICY//\"/\\\"}\"}"
+echo "==> Files ${QUEUE_NAME} et ${DLQ_NAME} prêtes (maxReceiveCount=3)"
+
+# 3) Table DynamoDB : clé de partition job_id (texte), facturation à la demande
+if aws dynamodb describe-table --table-name "$TABLE_NAME" >/dev/null 2>&1; then
+  echo "==> Table ${TABLE_NAME} : déjà présente"
+else
+  aws dynamodb create-table --table-name "$TABLE_NAME" \
+    --attribute-definitions AttributeName=job_id,AttributeType=S \
+    --key-schema AttributeName=job_id,KeyType=HASH \
+    --billing-mode PAY_PER_REQUEST >/dev/null
+  echo "==> Table ${TABLE_NAME} : créée"
+fi
+aws dynamodb wait table-exists --table-name "$TABLE_NAME"
 
 echo "==> Init terminée"
