@@ -8,7 +8,7 @@
 |---|---|---|
 | @LOGIN_API | API | <nom prénom> |
 | @LOGIN_WORKER | Worker | <nom prénom> |
-| @LOGIN_INFRA | Plateforme | <nom prénom> |
+| @Xupaki | Plateforme | David Do Rio Pereira |
 | @matthieuperessoni | CI & Ops | Matthieu Peressoni |
 
 <!--
