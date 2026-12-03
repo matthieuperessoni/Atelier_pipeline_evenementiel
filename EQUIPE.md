@@ -9,7 +9,7 @@
 | @LOGIN_API | API | <nom prénom> |
 | @Thomas-Ncle | Worker | Nicolle Thomas |
 | @LOGIN_INFRA | Plateforme | <nom prénom> |
-| @LOGIN_OPS | CI & Ops | <nom prénom> |
+| @matthieuperessoni | CI & Ops | Matthieu Peressoni |
 
 <!--
 Règles :
