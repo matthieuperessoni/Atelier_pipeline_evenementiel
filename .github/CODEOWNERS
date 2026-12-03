@@ -9,15 +9,15 @@
 /worker/                 @LOGIN_WORKER
 
 # Rôle 3 — Plateforme
-/infra/                  @LOGIN_INFRA
-/compose.yml             @LOGIN_INFRA
-/stack.yml               @LOGIN_INFRA
+/infra/                  @Xupaki
+/compose.yml             @Xupaki
+/stack.yml               @Xupaki
 
 # Rôle 4 — CI & Ops
 /.github/workflows/      @matthieuperessoni
 /observability/          @matthieuperessoni
 
 # Fichiers communs : toute l'équipe
-/docs/                   @LOGIN_API @LOGIN_WORKER @LOGIN_INFRA @matthieuperessoni
-/tests/                  @LOGIN_API @LOGIN_WORKER @LOGIN_INFRA @matthieuperessoni
-/RENDU.md                @LOGIN_API @LOGIN_WORKER @LOGIN_INFRA @matthieuperessoni
+/docs/                   @LOGIN_API @LOGIN_WORKER @Xupaki @matthieuperessoni
+/tests/                  @LOGIN_API @LOGIN_WORKER @Xupaki @matthieuperessoni
+/RENDU.md                @LOGIN_API @LOGIN_WORKER @Xupaki @matthieuperessoni
