@@ -8,23 +8,44 @@
 
 ---
 
-## 1. Rôle API — @…
+## 1. Rôle API — @Ndeye-codou-toure
 
 **Q1.** Pourquoi `POST /upload` renvoie-t-il `202 Accepted` et pas `200 OK` ? Que doit faire le client ensuite ?
 
-> …
+> - `202 Accepted` veut dire que la demande est acceptée mais pas encore terminée : l'API a seulement rangé le fichier dans S3 et déposé un job dans la file. Le contrôle (lignes, mots, SHA-256) est fait plus tard par le worker.
+> - Répondre `200 OK` serait trompeur, car le client penserait que son rapport est déjà analysé.
+> - Le client conserve son `job_id` et appelle `GET /status/<job_id>` jusqu'à obtenir `DONE` ou `FAILED`.
 
 **Q2.** Dans quel ordre l'API écrit-elle dans S3, DynamoDB et SQS ? Que se passerait-il si on envoyait le message SQS **avant** d'écrire `PENDING` ?
 
-> …
+> - Ordre : **S3 → DynamoDB (`PENDING`) → SQS**. On ne prévient le worker qu'une fois le fichier archivé et le job enregistré.
+> - Si le message partait avant l'écriture de `PENDING` :
+>   - un worker rapide pourrait écrire `DONE`, puis l'API écraserait l'item avec `PENDING` : le dépôt resterait bloqué en `PENDING` alors qu'il a été traité ;
+>   - si l'écriture DynamoDB échouait, le worker recevrait un message pour un job qui n'existe pas.
 
 **Q3.** Comment l'API obtient-elle ses identifiants AWS en compose, puis en Swarm ? Pourquoi garder un « repli » sur les variables d'environnement ?
 
-> …
+> - En compose : variables d'environnement `AWS_ACCESS_KEY_ID` et `AWS_SECRET_ACCESS_KEY`.
+> - En Swarm : Docker secrets, montés comme fichiers dans `/run/secrets/` et lus par la fonction `read_secret()`.
+> - Le repli sur l'environnement permet de garder le même code partout (compose, tests pytest, CI), car les secrets n'existent qu'en mode Swarm.
 
 **Q4.** Comparez `docker history` de votre image avant / après le multi-stage. Qu'est-ce qui a disparu de l'image finale, et pourquoi la taille ne baisse-t-elle pas autant qu'espéré ?
 
-> …
+**Avant** (`python:3.12.16-trixie`, un seul stage) :
+
+![Build avant](docs/img/avant.png)
+
+**Après** (multi-stage, base `slim`, utilisateur 10001) :
+
+![Build après](docs/img/apres.png)
+
+**Comparaison des tailles et des couches :**
+
+![Comparaison docker history](docs/img/comparaison.png)
+
+> - Taille mesurée avec `docker image ls` : **api:avant = 1.73GB → api:apres = 264MB**.
+> - Ce qui a disparu : la base Debian complète (gcc, en-têtes de compilation, outils de build) et le cache pip. Ces éléments ne servent qu'à installer les dépendances : ils restent dans le stage `builder`, qui n'est pas copié dans l'image finale. Celle-ci ne contient que la base `slim`, le venv `/opt/venv` (≈ 61 Mo) et `app.py`.
+> - Pourquoi la taille ne baisse pas plus : il reste l'interpréteur Python et sa bibliothèque standard, et `boto3`/`botocore` sont volumineux car ils décrivent tous les services AWS alors que l'API n'en utilise que trois (S3, SQS, DynamoDB).
 
 ## 2. Rôle Worker — @…
 
