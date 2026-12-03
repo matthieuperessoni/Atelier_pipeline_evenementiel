@@ -6,7 +6,7 @@
 /api/                    @Ndeye-codou-toure
 
 # Rôle 2 — Worker
-/worker/                 @LOGIN_WORKER
+/worker/                 @Thomas-Ncle
 
 # Rôle 3 — Plateforme
 /infra/                  @Xupaki
@@ -18,6 +18,6 @@
 /observability/          @matthieuperessoni
 
 # Fichiers communs : toute l'équipe
-/docs/                   @Ndeye-codou-toure @LOGIN_WORKER @Xupaki @matthieuperessoni
-/tests/                  @Ndeye-codou-toure @LOGIN_WORKER @Xupaki @matthieuperessoni
-/RENDU.md                @Ndeye-codou-toure @LOGIN_WORKER @Xupaki @matthieuperessoni
+/docs/                   @Ndeye-codou-toure @Thomas-Ncle @Xupaki @matthieuperessoni
+/tests/                  @Ndeye-codou-toure @Thomas-Ncle @Xupaki @matthieuperessoni
+/RENDU.md                @Ndeye-codou-toure @Thomas-Ncle @Xupaki @matthieuperessoni

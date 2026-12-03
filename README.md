@@ -157,7 +157,7 @@ git switch -c chore/team-<login>
 cp equipe/_exemple.md equipe/<login>.md        # puis complétez-la
 # Remplacez VOTRE ligne dans EQUIPE.md et VOTRE placeholder @LOGIN_… dans .github/CODEOWNERS
 git add -A && git commit -m "chore(team): add <login> as <rôle>"
-git push -u origin HEAD && gh pr create --fill
+git push -u origin HEAD && gh pr create --fill 
 ```
 
 Faites relire votre PR par un autre membre, puis mergez. Conflits sur `EQUIPE.md` ? C'est normal et formateur : `git pull --rebase origin main`, résolvez, poussez.

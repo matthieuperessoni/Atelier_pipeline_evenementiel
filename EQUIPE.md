@@ -7,7 +7,7 @@
 | Login GitHub | Rôle(s) | Prénom Nom |
 |---|---|---|
 | @Ndeye-codou-toure | API | Ndeye Codou TOURÉ |
-| @LOGIN_WORKER | Worker | <nom prénom> |
+| @Thomas-Ncle | Worker | Thomas Nicolle |
 | @Xupaki | Plateforme | David Do Rio Pereira |
 | @matthieuperessoni | CI & Ops | Matthieu Peressoni |
 
