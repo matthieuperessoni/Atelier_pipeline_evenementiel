@@ -44,23 +44,23 @@
 
 > …
 
-## 3. Rôle Plateforme — @…
+## 3. Rôle Plateforme — @Xupaki
 
 **Q1.** Pourquoi le worker n'est-il **pas** sur le réseau `front` ? Quel risque concret cela évite-t-il ?
 
-> …
+> Le worker n'a aucune raison de recevoir des connexions de l'extérieur : il lit la file SQS et écrit dans DynamoDB, donc il n'a besoin que du réseau back. Si l'API, qui est exposée, était compromise, l'attaquant ne pourrait pas joindre le worker depuis front. Seuls api et prometheus font le pont entre les deux réseaux. C'est le principe du moindre privilège appliqué au réseau.
 
 **Q2.** Named volume ou bind mount : lequel avez-vous utilisé pour quoi, et pourquoi ?
 
-> …
+> J'ai utilisé des named volumes (`floci-data`, `prometheus-data`, `grafana-data`) pour les données, car Docker les gère lui-même et elles survivent à la suppression des conteneurs. J'ai gardé des bind mounts en lecture seule (`:ro`) pour la configuration (`init-aws.sh`, `prometheus.yml`, provisioning Grafana), parce que ces fichiers sont dans le dépôt et doivent suivre le code.
 
 **Q3.** Pourquoi `docker stack deploy` a-t-il besoin d'une registry, alors que `docker compose` non ?
 
-> …
+> `docker compose` construit les images sur la machine où il tourne, avec `build:`. `docker stack deploy` ignore `build:` : en Swarm, chaque nœud doit pouvoir télécharger l'image lui-même. On pousse donc les images dans une registry (ici `localhost:5000`) avant de déployer.
 
 **Q4.** Les Docker secrets n'existent qu'en mode Swarm. Où se trouve le secret dans le conteneur, et en quoi est-ce mieux qu'une variable d'environnement ?
 
-> …
+> Le secret est monté comme un fichier dans `/run/secrets/<nom>`, en mémoire. Contrairement à une variable d'environnement, il n'apparaît pas dans `docker inspect`, dans l'environnement du processus ni dans les logs, et il n'est envoyé qu'aux conteneurs qui en ont besoin. L'API et le worker le lisent avec `read_secret()`, avec un repli sur la variable d'environnement en mode compose.
 
 ## 4. Rôle CI & Ops — @…
 
