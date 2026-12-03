@@ -4,7 +4,7 @@
 > membre**. Réponses courtes et précises : 3 à 6 lignes, avec une commande ou un extrait de
 > code quand c'est utile. Le post-mortem est rédigé ensemble.
 
-**Équipe** : … · **Dépôt** : … · **Release** : `v1.0.0`
+**Équipe** : PIWPIW · **Dépôt** : https://github.com/matthieuperessoni/Atelier_pipeline_evenementiel · **Release** : `v1.0.0`
 
 ---
 
@@ -92,11 +92,11 @@
 
 **E3.** Quelle review vous a fait trouver un vrai problème ? Lien vers le commentaire.
 
-> …
+> La review sur #6 (https://github.com/matthieuperessoni/Atelier_pipeline_evenementiel/pull/6#pullrequestreview-6167373613). Après la résolution du conflit, CODEOWNERS contenait deux lignes pour /docs/, /tests/ et /RENDU.md. Comme c'est la dernière ligne qui s'applique, Thomas perdait ces dossiers et des @LOGIN_ revenaient, ce qui aurait bloqué hygiene pour toute l'équipe. Autre vrai problème trouvé en relisant la CI, l'issue #5 a montré que pr-hygiene refusait tous les commits à cause d'un ^ en trop au milieu du motif.
 
 **E4.** Si vous deviez passer de 1 à 3 nœuds Swarm, que faudrait-il changer (registry, volumes, Floci…) ?
 
-> …
+> Il faudrait une registry joignable par les 3 nœuds, car localhost:5000 n'existe que sur le manager et les autres nœuds ne pourraient pas télécharger les images. Floci garde un seul réplica et son volume floci-data reste local au nœud qui l'héberge. Si Swarm le déplace, il repart avec un volume vide, donc il faut le fixer sur un nœud avec une contrainte de placement ou passer par un stockage partagé comme NFS. Prometheus, Grafana et Portainer ont le même problème de volumes. Par contre l'API et le worker peuvent passer à plus de réplicas sans changement, le réseau overlay et SQS répartissent déjà la charge.
 
 ## 6. Post-mortem d'incident (séquence 4)
 
