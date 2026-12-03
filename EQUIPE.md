@@ -7,8 +7,8 @@
 | Login GitHub | Rôle(s) | Prénom Nom |
 |---|---|---|
 | @LOGIN_API | API | <nom prénom> |
-| @Thomas-Ncle | Worker | Nicolle Thomas |
-| @LOGIN_INFRA | Plateforme | <nom prénom> |
+| @Thomas-Ncle | Worker | Thomas Nicolle |
+| @Xupaki | Plateforme | David Do Rio Pereira |
 | @matthieuperessoni | CI & Ops | Matthieu Peressoni |
 
 <!--
