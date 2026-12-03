@@ -3,7 +3,7 @@
 # Équipe de 3 : la même personne remplace les placeholders INFRA et OPS.
 
 # Rôle 1 — API
-/api/                    @LOGIN_API
+/api/                    @Ndeye-codou-toure
 
 # Rôle 2 — Worker
 /worker/                 @Thomas-Ncle
@@ -18,6 +18,6 @@
 /observability/          @matthieuperessoni
 
 # Fichiers communs : toute l'équipe
-/docs/                   @LOGIN_API @Thomas-Ncle @Xupaki @matthieuperessoni
-/tests/                  @LOGIN_API @Thomas-Ncle @Xupaki @matthieuperessoni
-/RENDU.md                @LOGIN_API @Thomas-Ncle @Xupaki @matthieuperessoni
+/docs/                   @Ndeye-codou-toure @Thomas-Ncle @Xupaki @matthieuperessoni
+/tests/                  @Ndeye-codou-toure @Thomas-Ncle @Xupaki @matthieuperessoni
+/RENDU.md                @Ndeye-codou-toure @Thomas-Ncle @Xupaki @matthieuperessoni
